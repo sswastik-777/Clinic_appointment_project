@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Optional
 
 from sqlalchemy import Boolean, DateTime, Integer, String, Column, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship  # <-- Added relationship here
@@ -49,13 +50,13 @@ class User(Base):
         back_populates="user"
     )
 
-    email: Mapped[str | None] = mapped_column(
+    email: Mapped[Optional[str]] = mapped_column(
         String(100),
         unique=True,
         nullable=True
     )
 
-    phone: Mapped[str | None] = mapped_column(
+    phone: Mapped[Optional[str]] = mapped_column(
         String(15),
         nullable=True
     )
