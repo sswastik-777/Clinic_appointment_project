@@ -13,6 +13,7 @@ export default function Profile() {
   
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
 
   useEffect(() => {
     // Load local storage profile data
@@ -38,7 +39,11 @@ export default function Profile() {
   };
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setFormData({ ...formData, [name]: value });
+    if (fieldErrors[name]) {
+      setFieldErrors(prev => ({ ...prev, [name]: '' }));
+    }
   };
 
   const handleImageUpload = (e) => {
@@ -57,10 +62,41 @@ export default function Profile() {
     }
   };
 
+  const validateProfile = () => {
+    const errors = {};
+
+    const trimmedName = formData.full_name.trim();
+    if (!trimmedName) {
+      errors.full_name = 'Full Name is required';
+    } else if (!/^[a-zA-Z\s.\-']+$/.test(trimmedName)) {
+      errors.full_name = 'Full Name contains invalid characters';
+    }
+
+    const trimmedEmail = formData.email.trim();
+    if (!trimmedEmail) {
+      errors.email = 'Email is required';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      errors.email = 'Invalid email format';
+    }
+
+    const rawPhone = formData.phone.trim();
+    if (!rawPhone) {
+      errors.phone = 'Phone number is required';
+    } else if (rawPhone.replace(/[^\d]/g, '').length < 7) {
+      errors.phone = 'Phone number is too short';
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
   const handleSave = (e) => {
     e.preventDefault();
     setSuccess('');
     setError('');
+    setFieldErrors({});
+
+    if (!validateProfile()) return;
     
     try {
       localStorage.setItem(`profile_${username}`, JSON.stringify(formData));
@@ -88,6 +124,7 @@ export default function Profile() {
     }
     setSuccess('');
     setError('');
+    setFieldErrors({});
   };
 
   const getInitials = (name) => {
@@ -213,10 +250,15 @@ export default function Profile() {
               name="full_name" 
               value={formData.full_name} 
               onChange={handleChange} 
-              required 
               className="form-input"
               placeholder="Your Full Name"
+              style={{ borderColor: fieldErrors.full_name ? 'var(--danger-500)' : '' }}
             />
+            {fieldErrors.full_name && (
+              <div style={{ color: 'var(--danger-500)', fontSize: '0.8rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span>❌</span> {fieldErrors.full_name}
+              </div>
+            )}
           </div>
 
           <div className="form-group">
@@ -226,10 +268,15 @@ export default function Profile() {
               name="email" 
               value={formData.email} 
               onChange={handleChange} 
-              required 
               className="form-input"
               placeholder="name@example.com"
+              style={{ borderColor: fieldErrors.email ? 'var(--danger-500)' : '' }}
             />
+            {fieldErrors.email && (
+              <div style={{ color: 'var(--danger-500)', fontSize: '0.8rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span>❌</span> {fieldErrors.email}
+              </div>
+            )}
           </div>
 
           <div className="form-group">
@@ -239,10 +286,15 @@ export default function Profile() {
               name="phone" 
               value={formData.phone} 
               onChange={handleChange} 
-              required 
               className="form-input"
               placeholder="+1 (555) 000-0000"
+              style={{ borderColor: fieldErrors.phone ? 'var(--danger-500)' : '' }}
             />
+            {fieldErrors.phone && (
+              <div style={{ color: 'var(--danger-500)', fontSize: '0.8rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span>❌</span> {fieldErrors.phone}
+              </div>
+            )}
           </div>
 
           <div style={{ display: 'flex', gap: '12px', marginTop: '16px' }}>

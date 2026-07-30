@@ -8,6 +8,9 @@ export default function PatientsList() {
   const [search, setSearch] = useState('');
   const [editingPatient, setEditingPatient] = useState(null);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [modalErrors, setModalErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [modalError, setModalError] = useState('');
 
   const userRole = localStorage.getItem('role') || 'Staff';
   const isReceptionist = userRole === 'Receptionist';
@@ -46,18 +49,72 @@ export default function PatientsList() {
 
   const handleEdit = (patient) => {
     setEditingPatient({ ...patient });
+    setModalErrors({});
+    setModalError('');
     setShowEditModal(true);
   };
 
   const handleUpdate = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
+    setModalErrors({});
+    setModalError('');
+
+    const errors = {};
+    const trimmedName = editingPatient.full_name?.trim();
+    if (!trimmedName) {
+      errors.full_name = 'Full Name is required';
+    } else if (/\s\s+/.test(editingPatient.full_name)) {
+      errors.full_name = 'Full Name cannot contain multiple consecutive spaces';
+    } else if (!/^[a-zA-Z\s.\-']+$/.test(trimmedName)) {
+      errors.full_name = 'Full Name contains invalid characters';
+    }
+
+    if (!editingPatient.gender) {
+      errors.gender = 'Gender is required';
+    }
+
+    if (!editingPatient.dob) {
+      errors.dob = 'Date of Birth is required';
+    } else {
+      const dobDate = new Date(editingPatient.dob);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (dobDate > today) {
+        errors.dob = 'Date of Birth cannot be in the future';
+      }
+    }
+
+    const rawPhone = editingPatient.phone || '';
+    if (!rawPhone) {
+      errors.phone = 'Phone number is required';
+    } else if (!/^\d+$/.test(rawPhone)) {
+      errors.phone = 'Phone number must contain digits only';
+    } else if (rawPhone.length < 10 || rawPhone.length > 15) {
+      errors.phone = 'Phone number must be between 10 and 15 digits';
+    }
+
+    const trimmedEmail = editingPatient.email?.trim();
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      errors.email = 'Invalid email format';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setModalErrors(errors);
+      return;
+    }
+
+    setIsSubmitting(true);
     try {
       await api.put(`/patients/${editingPatient.patient_id}`, {
-        full_name: editingPatient.full_name,
+        full_name: trimmedName,
         gender: editingPatient.gender,
-        phone: editingPatient.phone,
-        email: editingPatient.email,
-        blood_group: editingPatient.blood_group
+        dob: editingPatient.dob,
+        phone: rawPhone,
+        email: trimmedEmail || null,
+        address: editingPatient.address || null,
+        blood_group: editingPatient.blood_group || null
       });
       fetchPatients();
       setShowEditModal(false);
@@ -67,10 +124,18 @@ export default function PatientsList() {
       }));
     } catch (err) {
       const errMsg = err.response?.data?.detail || 'Failed to update patient';
-      setError(errMsg);
+      setModalError(errMsg);
+      const backendErrors = {};
+      if (typeof errMsg === 'string') {
+        if (errMsg.toLowerCase().includes('phone')) backendErrors.phone = errMsg;
+        if (errMsg.toLowerCase().includes('email')) backendErrors.email = errMsg;
+      }
+      if (Object.keys(backendErrors).length) setModalErrors(backendErrors);
       window.dispatchEvent(new CustomEvent('show-toast', {
         detail: { message: errMsg, type: 'error' }
       }));
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -206,41 +271,122 @@ export default function PatientsList() {
           backgroundColor: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(8px)',
           display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000
         }}>
-          <div className="glass-panel" style={{ padding: '30px', width: '90%', maxWidth: '440px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)' }}>
+          <div className="glass-panel" style={{ padding: '30px', width: '90%', maxWidth: '480px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)', maxHeight: '90vh', overflowY: 'auto' }}>
             <h3 style={{ fontSize: '1.25rem', marginBottom: '20px', color: 'var(--surface-900)', fontWeight: '800' }}>Edit Patient Profile</h3>
+
+            {modalError && (
+              <div style={{
+                backgroundColor: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.2)',
+                color: 'var(--danger-500)', padding: '10px 14px', borderRadius: '10px',
+                fontSize: '0.85rem', fontWeight: '600', marginBottom: '16px',
+                display: 'flex', alignItems: 'center', gap: '8px'
+              }}>
+                <span>⚠️</span><span>{modalError}</span>
+              </div>
+            )}
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div className="form-group">
-                <label className="form-label">Full Name</label>
+                <label className="form-label">Full Name *</label>
                 <input
                   type="text"
-                  placeholder="Full Name"
+                  placeholder="Patient full name"
                   value={editingPatient.full_name}
-                  onChange={(e) => setEditingPatient({ ...editingPatient, full_name: e.target.value })}
+                  onChange={(e) => {
+                    setEditingPatient({ ...editingPatient, full_name: e.target.value });
+                    if (modalErrors.full_name) setModalErrors(p => ({ ...p, full_name: '' }));
+                  }}
                   className="form-input"
+                  style={{ borderColor: modalErrors.full_name ? 'var(--danger-500)' : '' }}
                 />
+                {modalErrors.full_name && (
+                  <div style={{ color: 'var(--danger-500)', fontSize: '0.8rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span>❌</span> {modalErrors.full_name}
+                  </div>
+                )}
               </div>
 
               <div className="form-group">
-                <label className="form-label">Phone</label>
+                <label className="form-label">Gender *</label>
+                <select
+                  value={editingPatient.gender}
+                  onChange={(e) => {
+                    setEditingPatient({ ...editingPatient, gender: e.target.value });
+                    if (modalErrors.gender) setModalErrors(p => ({ ...p, gender: '' }));
+                  }}
+                  className="form-select"
+                  style={{ borderColor: modalErrors.gender ? 'var(--danger-500)' : '' }}
+                >
+                  <option value="">Select Gender</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+                {modalErrors.gender && (
+                  <div style={{ color: 'var(--danger-500)', fontSize: '0.8rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span>❌</span> {modalErrors.gender}
+                  </div>
+                )}
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Date of Birth *</label>
+                <input
+                  type="date"
+                  value={editingPatient.dob || ''}
+                  max={new Date().toISOString().split('T')[0]}
+                  onChange={(e) => {
+                    setEditingPatient({ ...editingPatient, dob: e.target.value });
+                    if (modalErrors.dob) setModalErrors(p => ({ ...p, dob: '' }));
+                  }}
+                  className="form-input"
+                  style={{ borderColor: modalErrors.dob ? 'var(--danger-500)' : '' }}
+                />
+                {modalErrors.dob && (
+                  <div style={{ color: 'var(--danger-500)', fontSize: '0.8rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span>❌</span> {modalErrors.dob}
+                  </div>
+                )}
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Phone *</label>
                 <input
                   type="text"
-                  placeholder="Phone"
+                  placeholder="e.g. 5551234567"
                   value={editingPatient.phone}
-                  onChange={(e) => setEditingPatient({ ...editingPatient, phone: e.target.value })}
+                  onChange={(e) => {
+                    setEditingPatient({ ...editingPatient, phone: e.target.value });
+                    if (modalErrors.phone) setModalErrors(p => ({ ...p, phone: '' }));
+                  }}
                   className="form-input"
+                  style={{ borderColor: modalErrors.phone ? 'var(--danger-500)' : '' }}
                 />
+                {modalErrors.phone && (
+                  <div style={{ color: 'var(--danger-500)', fontSize: '0.8rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span>❌</span> {modalErrors.phone}
+                  </div>
+                )}
               </div>
 
               <div className="form-group">
                 <label className="form-label">Email</label>
                 <input
                   type="email"
-                  placeholder="Email"
-                  value={editingPatient.email}
-                  onChange={(e) => setEditingPatient({ ...editingPatient, email: e.target.value })}
+                  placeholder="patient@example.com"
+                  value={editingPatient.email || ''}
+                  onChange={(e) => {
+                    setEditingPatient({ ...editingPatient, email: e.target.value });
+                    if (modalErrors.email) setModalErrors(p => ({ ...p, email: '' }));
+                  }}
                   className="form-input"
+                  style={{ borderColor: modalErrors.email ? 'var(--danger-500)' : '' }}
                 />
+                {modalErrors.email && (
+                  <div style={{ color: 'var(--danger-500)', fontSize: '0.8rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span>❌</span> {modalErrors.email}
+                  </div>
+                )}
               </div>
 
               <div className="form-group">
@@ -254,23 +400,9 @@ export default function PatientsList() {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Gender</label>
-                <select
-                  value={editingPatient.gender}
-                  onChange={(e) => setEditingPatient({ ...editingPatient, gender: e.target.value })}
-                  className="form-select"
-                >
-                  <option value="">Select Gender</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
-
-              <div className="form-group">
                 <label className="form-label">Blood Group</label>
                 <select
-                  value={editingPatient.blood_group}
+                  value={editingPatient.blood_group || ''}
                   onChange={(e) => setEditingPatient({ ...editingPatient, blood_group: e.target.value })}
                   className="form-select"
                 >
@@ -290,12 +422,18 @@ export default function PatientsList() {
                 <button
                   onClick={handleUpdate}
                   className="btn btn-success"
-                  style={{ flex: '1', padding: '12px' }}
+                  disabled={isSubmitting}
+                  style={{ flex: '1', padding: '12px', opacity: isSubmitting ? 0.8 : 1, cursor: isSubmitting ? 'not-allowed' : 'pointer' }}
                 >
-                  Save Changes
+                  {isSubmitting ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center' }}>
+                      <span className="pulse" style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'white' }}/>
+                      <span>Saving...</span>
+                    </div>
+                  ) : 'Save Changes'}
                 </button>
                 <button
-                  onClick={() => setShowEditModal(false)}
+                  onClick={() => { setShowEditModal(false); setModalErrors({}); setModalError(''); }}
                   className="btn btn-secondary"
                   style={{ flex: '1', padding: '12px' }}
                 >

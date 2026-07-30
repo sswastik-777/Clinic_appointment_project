@@ -7,6 +7,8 @@ export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [passwordStrength, setPasswordStrength] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
@@ -21,14 +23,83 @@ export default function Login() {
     }
   }, []);
 
+  const getPasswordStrength = (pass) => {
+    if (!pass) return '';
+    let score = 0;
+    if (pass.length >= 8) score++;
+    if (/[A-Z]/.test(pass)) score++;
+    if (/[a-z]/.test(pass)) score++;
+    if (/[0-9]/.test(pass)) score++;
+    if (/[^A-Za-z0-9]/.test(pass)) score++;
+
+    if (pass.length < 6) return 'Weak';
+    if (score <= 2) return 'Weak';
+    if (score <= 4) return 'Medium';
+    return 'Strong';
+  };
+
+  const handlePasswordChange = (val) => {
+    setPassword(val);
+    setPasswordStrength(getPasswordStrength(val));
+    if (fieldErrors.password) {
+      setFieldErrors(prev => ({ ...prev, password: '' }));
+    }
+  };
+
+  const handleUsernameChange = (val) => {
+    setUsername(val);
+    if (fieldErrors.username) {
+      setFieldErrors(prev => ({ ...prev, username: '' }));
+    }
+  };
+
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (isLoading) return; // Prevent duplicate requests
     setError('');
+    setFieldErrors({});
     setIsLoading(true);
+
+    const errors = {};
+    const trimmedUsername = username.trim();
+
+    if (!trimmedUsername) {
+      errors.username = 'Username is required';
+    } else if (trimmedUsername.length < 3) {
+      errors.username = 'Username must be at least 3 characters';
+    } else if (trimmedUsername.length > 30) {
+      errors.username = 'Username must be less than 30 characters';
+    } else if (/\s/.test(trimmedUsername)) {
+      errors.username = 'Username cannot contain spaces';
+    } else if (!/^[a-zA-Z0-9_-]+$/.test(trimmedUsername)) {
+      errors.username = 'Username can only contain letters, numbers, underscores, and hyphens';
+    }
+
+    if (!password) {
+      errors.password = 'Password is required';
+    } else if (password.length < 8) {
+      errors.password = 'Password must be at least 8 characters';
+    } else {
+      const passwordErrors = [];
+      if (!/[A-Z]/.test(password)) passwordErrors.push('one uppercase letter');
+      if (!/[a-z]/.test(password)) passwordErrors.push('one lowercase letter');
+      if (!/[0-9]/.test(password)) passwordErrors.push('one number');
+      if (!/[^A-Za-z0-9]/.test(password)) passwordErrors.push('one special character');
+      
+      if (passwordErrors.length > 0) {
+        errors.password = `Password must contain at least: ${passwordErrors.join(', ')}`;
+      }
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setIsLoading(false);
+      return;
+    }
 
     try {
       const response = await api.post('/login', 
-        new URLSearchParams({ username, password }),
+        new URLSearchParams({ username: trimmedUsername, password }),
         { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
       );
 
@@ -71,7 +142,7 @@ export default function Login() {
         navigate('/receptionist-dashboard');
       }
     } catch (err) {
-      setError(err.response?.data?.detail || 'Login failed. Please try again.');
+      setError(err.response?.data?.detail || 'Login failed. Please check your credentials and try again.');
     } finally {
       setIsLoading(false);
     }
@@ -156,16 +227,23 @@ export default function Login() {
               <input
                 type="text"
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onChange={(e) => handleUsernameChange(e.target.value)}
                 className="form-input"
                 placeholder="Enter your username"
-                required
-                style={{ paddingLeft: '44px' }}
+                style={{ 
+                  paddingLeft: '44px',
+                  borderColor: fieldErrors.username ? 'var(--danger-500)' : ''
+                }}
               />
               <span style={{ position: 'absolute', left: '16px', top: '15px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}>
                 <User size={18} />
               </span>
             </div>
+            {fieldErrors.username && (
+              <div style={{ color: 'var(--danger-500)', fontSize: '0.8rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span>❌</span> {fieldErrors.username}
+              </div>
+            )}
           </div>
 
           <div className="form-group">
@@ -177,11 +255,14 @@ export default function Login() {
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => handlePasswordChange(e.target.value)}
                 className="form-input"
                 placeholder="••••••••"
-                required
-                style={{ paddingLeft: '44px', paddingRight: '44px' }}
+                style={{ 
+                  paddingLeft: '44px', 
+                  paddingRight: '44px',
+                  borderColor: fieldErrors.password ? 'var(--danger-500)' : ''
+                }}
               />
               <span style={{ position: 'absolute', left: '16px', top: '15px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}>
                 <Lock size={18} />
@@ -203,6 +284,30 @@ export default function Login() {
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </span>
             </div>
+            {fieldErrors.password && (
+              <div style={{ color: 'var(--danger-500)', fontSize: '0.8rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span>❌</span> {fieldErrors.password}
+              </div>
+            )}
+            {password && (
+              <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Password Strength:</span>
+                  <span style={{ 
+                    fontSize: '0.8rem', 
+                    fontWeight: 'bold', 
+                    color: passwordStrength === 'Strong' ? 'var(--success-500)' : passwordStrength === 'Medium' ? 'var(--warning-500)' : 'var(--danger-500)' 
+                  }}>
+                    {passwordStrength}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: '2px', width: '100%', height: '4px', borderRadius: '2px', overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.1)' }}>
+                  <div style={{ flex: '1', backgroundColor: passwordStrength === 'Weak' || passwordStrength === 'Medium' || passwordStrength === 'Strong' ? 'var(--danger-500)' : 'transparent' }} />
+                  <div style={{ flex: '1', backgroundColor: passwordStrength === 'Medium' || passwordStrength === 'Strong' ? 'var(--warning-500)' : 'transparent' }} />
+                  <div style={{ flex: '1', backgroundColor: passwordStrength === 'Strong' ? 'var(--success-500)' : 'transparent' }} />
+                </div>
+              </div>
+            )}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '4px 0 8px' }}>

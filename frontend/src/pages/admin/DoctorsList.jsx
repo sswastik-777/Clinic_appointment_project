@@ -8,6 +8,9 @@ export default function DoctorsList() {
   const [search, setSearch] = useState('');
   const [editingDoctor, setEditingDoctor] = useState(null);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [modalErrors, setModalErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [modalError, setModalError] = useState('');
 
   const userRole = localStorage.getItem('role') || 'Staff';
   const isReceptionist = userRole === 'Receptionist';
@@ -46,17 +49,52 @@ export default function DoctorsList() {
 
   const handleEdit = (doctor) => {
     setEditingDoctor({ ...doctor });
+    setModalErrors({});
+    setModalError('');
     setShowEditModal(true);
   };
 
   const handleUpdate = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
+    setModalErrors({});
+    setModalError('');
+
+    const errors = {};
+    const trimmedName = editingDoctor.name?.trim();
+    if (!trimmedName) {
+      errors.name = 'Full Name is required';
+    } else if (/\s\s+/.test(editingDoctor.name)) {
+      errors.name = 'Full Name cannot contain multiple consecutive spaces';
+    } else if (!/^[a-zA-Z\s.\-']+$/.test(trimmedName)) {
+      errors.name = 'Full Name contains invalid characters (letters, spaces, hyphens, periods, and apostrophes only)';
+    }
+
+    if (!editingDoctor.specialization?.trim()) {
+      errors.specialization = 'Specialization is required';
+    }
+
+    if (!editingDoctor.department?.trim()) {
+      errors.department = 'Department is required';
+    }
+
+    if (editingDoctor.experience === '' || editingDoctor.experience === null || editingDoctor.experience === undefined || editingDoctor.experience < 0 || isNaN(editingDoctor.experience)) {
+      errors.experience = 'Experience must be a positive integer';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setModalErrors(errors);
+      return;
+    }
+
+    setIsSubmitting(true);
     try {
       await api.put(`/doctors/${editingDoctor.doctor_id}`, {
-        name: editingDoctor.name,
-        specialization: editingDoctor.specialization,
-        department: editingDoctor.department,
-        experience: editingDoctor.experience
+        name: trimmedName,
+        specialization: editingDoctor.specialization.trim(),
+        department: editingDoctor.department.trim(),
+        experience: parseInt(editingDoctor.experience, 10) || 0
       });
       fetchDoctors();
       setShowEditModal(false);
@@ -66,10 +104,12 @@ export default function DoctorsList() {
       }));
     } catch (err) {
       const errMsg = err.response?.data?.detail || 'Failed to update doctor';
-      setError(errMsg);
+      setModalError(errMsg);
       window.dispatchEvent(new CustomEvent('show-toast', {
         detail: { message: errMsg, type: 'error' }
       }));
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -191,62 +231,116 @@ export default function DoctorsList() {
         }}>
           <div className="glass-panel" style={{ padding: '30px', width: '90%', maxWidth: '440px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)' }}>
             <h3 style={{ fontSize: '1.25rem', marginBottom: '20px', color: 'var(--surface-900)', fontWeight: '800' }}>Edit Doctor Profile</h3>
+
+            {modalError && (
+              <div style={{
+                backgroundColor: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.2)',
+                color: 'var(--danger-500)', padding: '10px 14px', borderRadius: '10px',
+                fontSize: '0.85rem', fontWeight: '600', marginBottom: '16px',
+                display: 'flex', alignItems: 'center', gap: '8px'
+              }}>
+                <span>⚠️</span><span>{modalError}</span>
+              </div>
+            )}
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div className="form-group">
-                <label className="form-label">Full Name</label>
+                <label className="form-label">Full Name *</label>
                 <input
                   type="text"
                   placeholder="Full Name"
                   value={editingDoctor.name}
-                  onChange={(e) => setEditingDoctor({ ...editingDoctor, name: e.target.value })}
+                  onChange={(e) => {
+                    setEditingDoctor({ ...editingDoctor, name: e.target.value });
+                    if (modalErrors.name) setModalErrors(p => ({ ...p, name: '' }));
+                  }}
                   className="form-input"
+                  style={{ borderColor: modalErrors.name ? 'var(--danger-500)' : '' }}
                 />
+                {modalErrors.name && (
+                  <div style={{ color: 'var(--danger-500)', fontSize: '0.8rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span>❌</span> {modalErrors.name}
+                  </div>
+                )}
               </div>
 
               <div className="form-group">
-                <label className="form-label">Specialization</label>
+                <label className="form-label">Specialization *</label>
                 <input
                   type="text"
-                  placeholder="Specialization"
+                  placeholder="e.g. Cardiology"
                   value={editingDoctor.specialization}
-                  onChange={(e) => setEditingDoctor({ ...editingDoctor, specialization: e.target.value })}
+                  onChange={(e) => {
+                    setEditingDoctor({ ...editingDoctor, specialization: e.target.value });
+                    if (modalErrors.specialization) setModalErrors(p => ({ ...p, specialization: '' }));
+                  }}
                   className="form-input"
+                  style={{ borderColor: modalErrors.specialization ? 'var(--danger-500)' : '' }}
                 />
+                {modalErrors.specialization && (
+                  <div style={{ color: 'var(--danger-500)', fontSize: '0.8rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span>❌</span> {modalErrors.specialization}
+                  </div>
+                )}
               </div>
 
               <div className="form-group">
-                <label className="form-label">Department</label>
+                <label className="form-label">Department *</label>
                 <input
                   type="text"
-                  placeholder="Department"
+                  placeholder="e.g. Cardiology Clinic"
                   value={editingDoctor.department}
-                  onChange={(e) => setEditingDoctor({ ...editingDoctor, department: e.target.value })}
+                  onChange={(e) => {
+                    setEditingDoctor({ ...editingDoctor, department: e.target.value });
+                    if (modalErrors.department) setModalErrors(p => ({ ...p, department: '' }));
+                  }}
                   className="form-input"
+                  style={{ borderColor: modalErrors.department ? 'var(--danger-500)' : '' }}
                 />
+                {modalErrors.department && (
+                  <div style={{ color: 'var(--danger-500)', fontSize: '0.8rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span>❌</span> {modalErrors.department}
+                  </div>
+                )}
               </div>
 
               <div className="form-group">
-                <label className="form-label">Experience (Years)</label>
+                <label className="form-label">Experience (Years) *</label>
                 <input
                   type="number"
-                  placeholder="Experience (years)"
+                  placeholder="e.g. 5"
+                  min="0"
                   value={editingDoctor.experience}
-                  onChange={(e) => setEditingDoctor({ ...editingDoctor, experience: parseInt(e.target.value) })}
+                  onChange={(e) => {
+                    setEditingDoctor({ ...editingDoctor, experience: e.target.value === '' ? '' : parseInt(e.target.value) });
+                    if (modalErrors.experience) setModalErrors(p => ({ ...p, experience: '' }));
+                  }}
                   className="form-input"
+                  style={{ borderColor: modalErrors.experience ? 'var(--danger-500)' : '' }}
                 />
+                {modalErrors.experience && (
+                  <div style={{ color: 'var(--danger-500)', fontSize: '0.8rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span>❌</span> {modalErrors.experience}
+                  </div>
+                )}
               </div>
 
               <div style={{ display: 'flex', gap: '12px', marginTop: '10px' }}>
                 <button
                   onClick={handleUpdate}
                   className="btn btn-success"
-                  style={{ flex: '1', padding: '12px' }}
+                  disabled={isSubmitting}
+                  style={{ flex: '1', padding: '12px', opacity: isSubmitting ? 0.8 : 1, cursor: isSubmitting ? 'not-allowed' : 'pointer' }}
                 >
-                  Save Changes
+                  {isSubmitting ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center' }}>
+                      <span className="pulse" style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'white' }}/>
+                      <span>Saving...</span>
+                    </div>
+                  ) : 'Save Changes'}
                 </button>
                 <button
-                  onClick={() => setShowEditModal(false)}
+                  onClick={() => { setShowEditModal(false); setModalErrors({}); setModalError(''); }}
                   className="btn btn-secondary"
                   style={{ flex: '1', padding: '12px' }}
                 >
