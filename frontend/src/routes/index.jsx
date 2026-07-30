@@ -10,6 +10,7 @@ import DoctorPatients from '../pages/doctor/Patients';
 import AdminDashboard from '../pages/admin/Dashboard';
 import PatientsList from '../pages/admin/PatientsList';
 import DoctorsList from '../pages/admin/DoctorsList';
+import ReceptionistsList from '../pages/admin/ReceptionistsList';
 import AppointmentsList from '../pages/admin/AppointmentsList';
 import Reports from '../pages/admin/Reports';
 import RegisterUser from '../pages/admin/RegisterUser';
@@ -39,6 +40,14 @@ const router = createBrowserRouter([
     element: (
       <DashboardLayout title="Doctors" role="Admin">
         <DoctorsList />
+      </DashboardLayout>
+    )
+  },
+  { 
+    path: '/admin-dashboard/receptionists', 
+    element: (
+      <DashboardLayout title="Receptionists" role="Admin">
+        <ReceptionistsList />
       </DashboardLayout>
     )
   },

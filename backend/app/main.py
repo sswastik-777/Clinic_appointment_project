@@ -8,6 +8,7 @@ from app.api.patient import router as patient_router
 from app.api.appointment import router as appointment_router
 from app.api.dashboard import router as dashboard_router
 from app.api.report import router as report_router
+from app.api.user import router as user_router
 from app.database import SessionLocal
 from app.services.dashboard import (
     get_admin_dashboard_stats,
@@ -37,6 +38,7 @@ app.include_router(patient_router)
 app.include_router(appointment_router)
 app.include_router(dashboard_router)
 app.include_router(report_router)
+app.include_router(user_router)
 
 @app.get("/")
 def home():

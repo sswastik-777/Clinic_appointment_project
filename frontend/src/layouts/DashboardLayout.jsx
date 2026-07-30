@@ -172,6 +172,7 @@ export default function DashboardLayout({ children, title, role }) {
         { name: 'Dashboard', path: '/admin-dashboard', icon: LayoutDashboard },
         { name: 'Doctors', path: '/admin-dashboard/doctors', icon: Users },
         { name: 'Patients', path: '/admin-dashboard/patients', icon: Users },
+        { name: 'Receptionists', path: '/admin-dashboard/receptionists', icon: Users },
         { name: 'Appointments', path: '/admin-dashboard/appointments', icon: Calendar },
         { name: 'Reports', path: '/admin-dashboard/reports', icon: BarChart3 },
         { name: 'Register User', path: '/admin-dashboard/register-user', icon: UserPlus },

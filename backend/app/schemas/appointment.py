@@ -20,6 +20,8 @@ class AppointmentCreate(BaseModel):
 
 class AppointmentResponse(BaseModel):
     appointment_id: int
+    patient_id: int
+    doctor_id: int
     doctor: DoctorBasicResponse
     patient: PatientBasicResponse
     appointment_date: date
